@@ -431,10 +431,12 @@ def status():
     if not u:
         return _err("საჭიროა სისტემაში შესვლა", 401, login_required=True)
     r = role_of(u)
-    return jsonify({"role": r, "ready": ensure_ready() if r != "none" else False,
+    ro = u.get("role") == "viewer"          # დამთვალიერებელი: მხოლოდ ნახვა (ცვლილებას სერვერიც ბლოკავს)
+    return jsonify({"role": r, "ready": ensure_ready() if r != "none" else False, "read_only": ro,
                     "comment_choices": COMMENT_CHOICES,
-                    "can": {"create": r in ("operator", "manager"), "edit_all": r == "manager",
-                            "delete": r == "manager", "export": r == "manager", "import": r == "manager"}})
+                    "can": {"create": r in ("operator", "manager") and not ro, "edit_all": r == "manager" and not ro,
+                            "edit_own": not ro, "delete": r == "manager" and not ro, "export": r == "manager",
+                            "import": r == "manager" and not ro}})
 
 
 # ---------------------------------------------------------------------------

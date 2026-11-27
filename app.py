@@ -1,5 +1,7 @@
 from flask import Flask, render_template, request, jsonify, send_file, session, g
 import json
+import csv
+import gzip
 import os
 import io
 import re
@@ -51,7 +53,7 @@ app.config.update(
 MIN_PASSWORD_LEN = 10
 
 CONFIG_VERSION = 4
-APP_VERSION = "4.7.0"   # index.html ადარებს — თუ განსხვავდება, app.py ატვირთული არ არის
+APP_VERSION = "4.9.0"   # index.html ადარებს — თუ განსხვავდება, app.py ატვირთული არ არის
 TBILISI = "თბილისი"
 LEADER_POSITIONS = {"ბრიგადირი", "სარემონტო ბრიგადის უფროსი"}
 DEFAULT_POSITIONS = ["მუშა", "ბრიგადირი", "სარემონტო ბრიგადის უფროსი"]
@@ -630,7 +632,11 @@ def too_many_failures(action, limit=8, minutes=15, username=None):
         return True
 
 
-PUBLIC_PATHS = {"/", "/admin", "/overtime", "/logo.png", "/favicon.ico", "/api/me", "/api/login", "/api/logout"}
+PUBLIC_PATHS = {"/", "/admin", "/overtime", "/logo.png", "/favicon.ico", "/api/me", "/api/login", "/api/logout",
+                "/api/feed/baza.csv"}   # feed — საკუთარი გასაღებით (EXCEL_FEED_TOKEN)
+
+
+VIEWER_ALLOWED_WRITES = {"/api/logout", "/generate"}   # /generate — Excel-ის ჩამოტვირთვა (მონაცემს არ ცვლის)
 
 
 @app.before_request
@@ -647,6 +653,11 @@ def require_operator_login():
         # მხოლოდ Overtime-ის მომხმარებელს ძირითადი მოდულის მონაცემებზე წვდომა არ აქვს
         if u.get("main_access", True) is False and not path.startswith("/api/ot/"):
             return jsonify({"error": "ძირითადი მოდულის (ანგარიშის) წვდომა არ გაქვთ", "no_main_access": True}), 403
+        # დამთვალიერებელი: მხოლოდ წაკითხვა. ნებისმიერი ცვლილების მოთხოვნა (POST/PUT/PATCH/DELETE) იბლოკება
+        # სერვერზე — ძირითად მოდულშიც და Overtime-შიც. გამონაკლისი: გასვლა და Excel-ის ჩამოტვირთვა.
+        if _role(u) == "viewer" and request.method not in ("GET", "HEAD", "OPTIONS") and path not in VIEWER_ALLOWED_WRITES:
+            log_activity("viewer_denied", details=f"{request.method} {path}"[:200], username=u["username"])
+            return jsonify({"error": "დამთვალიერებლის ანგარიშით ცვლილება შეუძლებელია", "read_only": True}), 403
         return None
     return jsonify({"error": "საჭიროა სისტემაში შესვლა", "login_required": True}), 401
 
@@ -1457,13 +1468,19 @@ def get_cities():
 # ოპერატორის შესვლა
 # ---------------------------------------------------------------------------
 OT_ROLES = ("none", "operator", "manager")
+ROLES = ("operator", "viewer")    # viewer = დამთვალიერებელი: ყველაფერს ხედავს, ვერაფერს ცვლის
+
+
+def _role(u):
+    return "viewer" if (u or {}).get("role") == "viewer" else "operator"
 
 
 def _session_user(u):
     """მომხმარებლის საჯარო ნაწილი სესიისთვის (უფლებების ჩათვლით)."""
     return {"username": u["username"], "display_name": u.get("display_name") or u["username"],
             "main_access": u.get("main_access", True) is not False,
-            "ot_role": u.get("ot_role") if u.get("ot_role") in OT_ROLES else "none"}
+            "ot_role": u.get("ot_role") if u.get("ot_role") in OT_ROLES else "none",
+            "role": _role(u)}
 
 
 @app.route("/api/me")
@@ -2085,7 +2102,8 @@ def _public_user(u, last_login=None):
     return {"username": u["username"], "display_name": u.get("display_name") or "",
             "active": u.get("active", True), "created": u.get("created", ""), "last_login": last_login,
             "main_access": u.get("main_access", True) is not False,
-            "ot_role": u.get("ot_role") if u.get("ot_role") in OT_ROLES else "none"}
+            "ot_role": u.get("ot_role") if u.get("ot_role") in OT_ROLES else "none",
+            "role": _role(u)}
 
 
 @app.route("/api/admin/users", methods=["GET"])
@@ -2125,11 +2143,14 @@ def admin_create_user():
     ot_role = str(data.get("ot_role") or "none")
     if ot_role not in OT_ROLES:
         return jsonify({"error": "Overtime-ის როლი არასწორია"}), 400
+    role = str(data.get("role") or "operator")
+    if role not in ROLES:
+        return jsonify({"error": "როლი არასწორია"}), 400
     main_access = data.get("main_access", True) is not False
     if not main_access and ot_role == "none":
         return jsonify({"error": "მომხმარებელს მინიმუმ ერთ მოდულზე უნდა ჰქონდეს წვდომა"}), 400
     users.append({"username": username, "display_name": display, "active": True,
-                  "main_access": main_access, "ot_role": ot_role,
+                  "main_access": main_access, "ot_role": ot_role, "role": role,
                   "password_hash": generate_password_hash(password, method="pbkdf2:sha256"),
                   "created": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     save_users(users)
@@ -2160,6 +2181,12 @@ def admin_update_user(username):
             return jsonify({"error": "Overtime-ის როლი არასწორია"}), 400
         u["ot_role"] = r
         notes.append(f"Overtime: {r}")
+    if "role" in data:
+        r = str(data.get("role") or "operator")
+        if r not in ROLES:
+            return jsonify({"error": "როლი არასწორია"}), 400
+        u["role"] = r
+        notes.append("როლი: " + ("დამთვალიერებელი" if r == "viewer" else "ოპერატორი"))
     if "main_access" in data:
         u["main_access"] = bool(data.get("main_access"))
         notes.append("ანგარიში: " + ("კი" if u["main_access"] else "არა"))
@@ -2251,6 +2278,84 @@ def admin_activity():
                     "record_id": r["record_id"], "db_id": r["db_id"], "details": r["details"],
                     "user_agent": r["user_agent"]})
     return jsonify({"rows": out, "total": total, "users": users, "client_ip": client_ip()})
+
+
+# ---------------------------------------------------------------------------
+# Excel-ის მონაცემთა წყარო (Power Query) — overtime.xlsx-ის „ბაზა“ ფურცლისთვის
+# ---------------------------------------------------------------------------
+FEED_HEADERS = ["conc", "გვარი; სახელი", "პირადი #", "თარიღი", "ბრიგადა", "ID:", "ობიექტის დასახელება", "მისამართი",
+                "შესრულებული სამუშაო", "ბრიგ. წევრ. რაოდ.", "დაწ.", "დას.", "რაოდენობა ჯამი", "რაოდ. კაცი",
+                "რაოდენობა საათი", "ავტომობილი", "განწესი"]
+
+
+def _feed_token_ok():
+    """მხოლოდ წაკითხვის გასაღები გარემოს ცვლადიდან EXCEL_FEED_TOKEN (კოდში არ ინახება). არ არის მითითებული → წყარო გამორთულია."""
+    token = os.environ.get("EXCEL_FEED_TOKEN", "")
+    given = request.args.get("key") or request.headers.get("X-Feed-Key") or ""
+    return len(token) >= 24 and hmac.compare_digest(given.encode(), token.encode())
+
+
+def _feed_cell(v):
+    if v is None:
+        return ""
+    if isinstance(v, datetime):
+        return v.strftime("%Y-%m-%d")
+    if isinstance(v, time_cls):
+        return v.strftime("%H:%M")
+    if isinstance(v, float):
+        return ("%.4f" % v).rstrip("0").rstrip(".")
+    return str(v)
+
+
+@app.route("/api/feed/baza.csv")
+def api_excel_feed():
+    """ძველი „დასწრება 2026.xlsx → აღრიცხვა 2026“ ფურცლის ჩანაცვლება: იგივე სვეტები A:Q
+    (A = გვარი სახელი + განწესი, რაზეც overtime.xlsx-ის VLOOKUP ეძებს). მხოლოდ წაკითხვა."""
+    if not _feed_token_ok():
+        return jsonify({"error": "წვდომა აკრძალულია"}), 403
+    try:
+        d_from = datetime.strptime(request.args.get("from") or f"{datetime.now().year - 1}-01-01", "%Y-%m-%d").date()
+        d_to = datetime.strptime(request.args.get("to") or "2100-01-01", "%Y-%m-%d").date()
+    except ValueError:
+        return jsonify({"error": "თარიღი უნდა იყოს YYYY-MM-DD"}), 400
+    every_row = request.args.get("all") == "1"   # ნაგულისხმევად: თითო „სახელი+განწესი“ — ერთი (პირველი) სტრიქონი
+    try:
+        with db_cursor() as cur:
+            cur.execute("SELECT data FROM records WHERE created_at >= %s AND created_at <= %s;", (d_from, d_to))
+            records = [r["data"] for r in cur.fetchall() if isinstance(r["data"], dict)]
+        rows, _ = build_rows(records, load_config())
+    except Exception as e:
+        return server_error(e, "მონაცემები ვერ ჩაიტვირთა")
+
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\r\n")
+    w.writerow(FEED_HEADERS)
+    seen = set()
+    n = 0
+    for values, kind, _ri in rows:
+        if kind != "work":
+            continue
+        name = str(values[IDX["name"]] or "")
+        ganwesi = str(values[IDX["ganwesi"]] or "")
+        conc = name + ganwesi
+        if not every_row:
+            if conc in seen:
+                continue
+            seen.add(conc)
+        out = [conc] + [values[IDX[k]] for k in ("name", "pid", "date", "brigade", "id", "object", "address", "work",
+                                                  "count", "start", "end", "qty", "per", "hours", "car", "ganwesi")]
+        hours = out[14]       # O — რაოდენობა საათი (დღის წილი → სს:წწ)
+        out[14] = "%02d:%02d" % divmod(round(hours * 1440), 60) if isinstance(hours, (int, float)) else ""
+        w.writerow([_feed_cell(v) for v in out])
+        n += 1
+    body = ("\ufeff" + buf.getvalue()).encode("utf-8")
+    headers = {"Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "X-Rows": str(n)}
+    if "gzip" in (request.headers.get("Accept-Encoding") or ""):
+        body = gzip.compress(body, 6)        # Vercel-ის 4.5 MB ლიმიტი — შეკუმშვით ~10-ჯერ ნაკლები
+        headers["Content-Encoding"] = "gzip"
+        headers["Vary"] = "Accept-Encoding"
+    print(f"excel feed: {n} rows, {len(body)} bytes")
+    return app.response_class(body, headers=headers)
 
 
 # ---------------------------------------------------------------------------
