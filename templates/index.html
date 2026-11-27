@@ -676,6 +676,29 @@
     .login-error { background: var(--bad-soft); color: var(--bad); border: 1px solid #FFC9D2; border-radius: var(--r-sm); padding: 10px 12px; font-size: 13.5px; margin-top: 8px; }
     .login-note { color: var(--ink-3); font-size: 12px; margin-top: 10px; text-align: center; }
 
+    /* v4.9 — viewer (read-only) */
+    body.read-only #mainForm, body.read-only #editBanner,
+    body.read-only .rec-tab[data-rtab="absence"], body.read-only .rec-tab[data-rtab="comments"] { display: none !important; }
+    .ro-badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .ro-badge .i { width: 12px; height: 12px; }
+    .ro-banner { display: flex; align-items: center; gap: 10px; padding: 12px 16px; margin-bottom: 16px; border-radius: var(--r-md); background: var(--info-soft, #EEF4FF); border: 1px solid #C9DAFB; color: #1E3A8A; font-size: 13.5px; }
+    .ro-banner[hidden] { display: none; }
+    .rv .modal-head { background: linear-gradient(115deg, #F1EEFF, #E9F0FF); border-bottom-color: var(--line); }
+    .rv .modal-head p { color: var(--ink-3); }
+    .rv .modal { max-width: 860px; }
+    .rv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+    .rv-cell { background: var(--card-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; min-width: 0; }
+    .rv-cell span { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink-3); margin-bottom: 2px; }
+    .rv-cell b { font-size: 13.5px; font-weight: 700; word-break: break-word; }
+    .rv-cell.wide { grid-column: 1 / -1; }
+    .rv h4 { font-size: 14px; font-weight: 800; margin: 8px 0 2px; }
+    .rv table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .rv th { text-align: left; font-size: 11.5px; color: var(--ink-3); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+    .rv td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .rv td.mono { font-family: var(--font-mono); white-space: nowrap; }
+    .rv tr.abs td { color: var(--bad); }
+    .rv .tbl { overflow-x: auto; }
+
     /* Overlap modal */
     .modal-back { position: fixed; inset: 0; z-index: 1500; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20, 26, 46, .55); backdrop-filter: blur(3px); }
     .modal {
@@ -808,6 +831,7 @@
       <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
       <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.01"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
       <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
       <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
@@ -839,6 +863,10 @@
   </header>
 
   <main class="wrap">
+    <div class="ro-banner" id="roBanner" role="status" hidden>
+      <svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>
+      <span><b>დამთვალიერებლის რეჟიმი</b> — ხედავთ ყველა ჩანაწერს და შეგიძლიათ Excel-ის ჩამოტვირთვა. ცვლილების უფლება არ გაქვთ.</span>
+    </div>
     <div class="edit-banner" id="editBanner" role="status">
       <svg class="i" aria-hidden="true"><use href="#i-edit"/></svg>
       <span>რედაქტირდება ჩანაწერი <strong id="editBannerId"></strong></span>
@@ -1205,7 +1233,7 @@
     </section>
 
     <footer>
-      <span>Brigade-Ops v4.7.0</span><span>Engineered by <strong>Zaza Lomidze</strong></span>
+      <span>Brigade-Ops v4.9.0</span><span>Engineered by <strong>Zaza Lomidze</strong></span>
     </footer>
   </main>
 
@@ -1223,6 +1251,18 @@
       <button type="submit" class="btn btn-primary" id="loginBtn">შესვლა</button>
       <small class="login-note">შესვლა და ყველა მოქმედება აღირიცხება ჟურნალში IP მისამართით.</small>
     </form>
+  </div>
+
+  <!-- Record details (read-only) -->
+  <div class="modal-back rv" id="recordView" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rvTitle">
+      <div class="modal-head">
+        <svg class="i modal-icon" aria-hidden="true" style="color:var(--brand)"><use href="#i-eye"/></svg>
+        <div><h3 id="rvTitle"></h3><p id="rvSub"></p></div>
+      </div>
+      <div class="modal-body" id="rvBody"></div>
+      <div class="modal-foot"><button type="button" class="btn btn-primary" onclick="closeRecordView()">დახურვა</button></div>
+    </div>
   </div>
 
   <!-- Overlap warning -->
@@ -1249,7 +1289,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '4.7.0';
+    const APP_VERSION = '4.9.0';
     let workCounter = 0;
     let savedRecords = [];
     let allMembersCache = [];
@@ -1317,15 +1357,20 @@
 
     /* ---------- Operator session ---------- */
     let currentOperator = null;
+    const isViewer = () => !!(currentOperator && currentOperator.role === 'viewer');
     let appStarted = false;
 
     function setOperator(user) {
       currentOperator = user;
       $('userChip').hidden = !user;
       $('navOvertime').hidden = !(user && user.ot_role && user.ot_role !== 'none');
+      const ro = isViewer();
+      document.body.classList.toggle('read-only', ro);
+      $('roBanner').hidden = !ro;
+      if (ro && document.querySelector('.rec-tab.active')?.dataset.rtab !== 'list') switchRecTab('list');
       if (user) {
         const name = user.display_name || user.username;
-        $('ucName').textContent = name;
+        $('ucName').innerHTML = escapeHtml(name) + (ro ? ' <span class="ro-badge" title="მხოლოდ ნახვა"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>დამთვალიერებელი</span>' : '');
         $('ucAvatar').textContent = name.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
       }
     }
@@ -2209,11 +2254,48 @@
         });
     }
 
+    /* ---------- Record details (read-only, for everyone; the only view for viewers) ---------- */
+    function openRecordView(id) {
+      const rec = savedRecords.find(r => String(r.db_id || r.id) === String(id));
+      if (!rec) return;
+      const v = (x) => (x === undefined || x === null || String(x).trim() === '') ? '<span class="muted">—</span>' : safeAttr(x);
+      const members = Array.isArray(rec.members) ? rec.members : [];
+      const works = Array.isArray(rec.works) ? rec.works : [];
+      const present = members.filter(m => !isMemberAbsent(m)).length;
+      $('rvTitle').textContent = `ჩანაწერი ${rec.id || ''}`;
+      $('rvSub').textContent = `${formatDate(rec.date)} · ბრიგადა ${rec.brigade || '—'} · ${rec.city || ''}`;
+      const cell = (label, val, wide) => `<div class="rv-cell${wide ? ' wide' : ''}"><span>${label}</span><b>${val}</b></div>`;
+      $('rvBody').innerHTML = `
+        <div class="rv-grid">
+          ${cell('ID (საფუძველი)', v(rec.id))}${cell('განწესი', v(rec.ganwesi))}${cell('თარიღი', v(formatDate(rec.date)))}
+          ${cell('ბრიგადა', v(rec.brigade))}${cell('ქალაქი', v(rec.city))}${cell('ავტომობილი', v(rec.car))}
+          ${cell('ინჟინერი', v(rec.engineer))}${cell('კოეფიციენტი', v(rec.coefficient))}${cell('საერთო კომენტარი', v(rec.overall_comment))}
+          ${cell('ობიექტი', v(rec.object_name), true)}${cell('მისამართი', v(rec.address), true)}
+          ${rec.note ? cell('შენიშვნა', v(rec.note), true) : ''}
+        </div>
+        <h4>ბრიგადის წევრები · ${present}/${members.length} გამოცხადდა</h4>
+        <div class="tbl"><table><thead><tr><th>#</th><th>სახელი გვარი</th><th>თანამდებობა</th><th>პირადი #</th><th>სტატუსი</th></tr></thead><tbody>
+          ${members.map((m, i) => `<tr class="${isMemberAbsent(m) ? 'abs' : ''}"><td class="mono">${i + 1}</td><td>${v(m.name)}${m.extra && m.home_brigade ? ` <small class="muted">(ბრ. ${safeAttr(m.home_brigade)}-დან)</small>` : ''}</td><td>${v(m.position)}</td><td class="mono">${v(m.personal_id)}</td>
+            <td>${isMemberAbsent(m) ? 'არ გამოცხ.' + (m.note ? ' · ' + safeAttr(m.note) : '') : 'გამოცხადდა'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">წევრები არ არის</td></tr>'}
+        </tbody></table></div>
+        <h4>შესრულებული სამუშაო · ${works.length}</h4>
+        <div class="tbl"><table><thead><tr><th>სამუშაო</th><th>რაოდენობა</th><th>დრო</th><th>კომენტარი</th></tr></thead><tbody>
+          ${works.map(w => `<tr><td>${v(w.work_type)}</td><td class="mono">${v(w.quantity)}</td><td class="mono">${v(w.start)}${w.end ? '–' + safeAttr(w.end) : ''}</td><td>${v(w.comment)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">სამუშაო არ არის</td></tr>'}
+        </tbody></table></div>`;
+      $('recordView').hidden = false;
+      setTimeout(() => $('recordView').querySelector('.modal-foot .btn').focus(), 30);
+    }
+    function closeRecordView() { $('recordView').hidden = true; }
+    $('recordView').addEventListener('click', (e) => { if (e.target === $('recordView')) closeRecordView(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('recordView').hidden) closeRecordView(); });
+
     // Event delegation for table buttons (replaces inline onclick with unescaped ids)
     $('recordsTbody').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-action]');
       if (!btn) return;
       const id = btn.dataset.id;
+      if (btn.dataset.action === 'view') { openRecordView(id); return; }
+      if (isViewer()) return;
       if (btn.dataset.action === 'edit') loadRecordIntoForm(id);
       else if (btn.dataset.action === 'copy') loadRecordIntoForm(id, true);
       else if (btn.dataset.action === 'delete') removeRecord(id);
@@ -2858,9 +2940,10 @@
           <td class="mono">${(rec.works || []).length}</td>
           <td>
             <div class="row-actions">
-              <button type="button" class="icon-btn" title="რედაქტირება" aria-label="რედაქტირება: ${idAttr}" data-action="edit" data-id="${idAttr}"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg></button>
+              <button type="button" class="icon-btn" title="დეტალების ნახვა" aria-label="ნახვა: ${idAttr}" data-action="view" data-id="${idAttr}"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button>
+              ${isViewer() ? '' : `<button type="button" class="icon-btn" title="რედაქტირება" aria-label="რედაქტირება: ${idAttr}" data-action="edit" data-id="${idAttr}"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg></button>
               <button type="button" class="icon-btn" title="კოპირება ახალ ჩანაწერად" aria-label="კოპირება: ${idAttr}" data-action="copy" data-id="${idAttr}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>
-              <button type="button" class="icon-btn danger" title="წაშლა" aria-label="წაშლა: ${idAttr}" data-action="delete" data-id="${idAttr}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button>
+              <button type="button" class="icon-btn danger" title="წაშლა" aria-label="წაშლა: ${idAttr}" data-action="delete" data-id="${idAttr}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button>`}
             </div>
           </td>
         `;

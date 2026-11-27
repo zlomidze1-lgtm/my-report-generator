@@ -1381,7 +1381,7 @@
       $('otApp').hidden = false;
       $('otDown').hidden = !!S.st.ready;
       const mgr = S.st.role === 'manager';
-      $('roleBadge').textContent = mgr ? 'მენეჯერი' : 'ოპერატორი';
+      $('roleBadge').textContent = (mgr ? 'მენეჯერი' : 'ოპერატორი') + (S.st.read_only ? ' · მხოლოდ ნახვა' : '');
       $('heroExport').hidden = !S.st.can.export;
       $('tabDataBtn').hidden = !mgr;
       $('qDeletedWrap').hidden = !mgr;
@@ -1390,6 +1390,13 @@
       resetForm(false);
       bindForm();
       bindFilters();
+      if (S.st.read_only) {
+        // დამთვალიერებელი: ფორმა, რედაქტირება, აღდგენა და იმპორტი დამალულია (სერვერიც ბლოკავს)
+        document.querySelector('.rec-tab[data-tab="form"]').hidden = true;
+        document.querySelectorAll('#tab-data .data-card').forEach((c, i) => { if (i > 0) c.hidden = true; });
+        $('qDeletedWrap').hidden = true;
+        switchTab('list');
+      }
       if (S.st.ready) { loadList(); loadBrigades(); }
     }
     window.addEventListener('DOMContentLoaded', init);
@@ -1834,7 +1841,7 @@
         const mine = r.created_by === me;
         const actions = r.deleted
           ? (can.delete ? `<button type="button" class="btn btn-ghost btn-sm" onclick="restoreEntry(${i})"><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg>აღდგენა</button>` : '')
-          : `${(can.edit_all || mine) ? `<button type="button" class="icon-btn" title="რედაქტირება" aria-label="რედაქტირება" onclick="editEntry(${i})"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg></button>` : ''}
+          : `${(can.edit_all || (mine && can.edit_own !== false)) ? `<button type="button" class="icon-btn" title="რედაქტირება" aria-label="რედაქტირება" onclick="editEntry(${i})"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg></button>` : ''}
              ${can.delete ? `<button type="button" class="icon-btn" title="წაშლა" aria-label="წაშლა" onclick="deleteEntry(${i})"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button>` : ''}`;
         return `<tr class="${r.deleted ? 'deleted' : ''} ${r.night_min ? 'has-night' : 'day-only'}">
           <td><span class="mono2">${esc(fmtDate(r.work_date))}</span><span class="sub">${esc(r.weekday)}</span></td>
