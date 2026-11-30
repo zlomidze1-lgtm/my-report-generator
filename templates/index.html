@@ -652,10 +652,6 @@
     .night-banner[hidden] { display: none; }
     .night-banner b { font-weight: 800; }
     .btn-night.on { background: #283593; color: #fff; border-color: #283593; }
-    .vac-btn { height: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--card); color: var(--ink-2);
-      font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-    .vac-btn:hover { border-color: #1D4ED8; color: #1D4ED8; }
-    .vac-btn.on { background: #E8F0FF; border-color: #93B4F5; color: #1D4ED8; }
     .night-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: #E8EAF6; color: #283593; font-size: 11px; font-weight: 700; }
 
     /* v4.10 — records filter: brigade field */
@@ -989,7 +985,7 @@
 
         <div class="night-banner" id="nightBanner" role="status" hidden>
           <span aria-hidden="true">🌙</span>
-          <span><b>ღამის სამუშაო მთელ ბრიგადაზე.</b> გამოცხადებულ წევრებს ღამის სამუშაო დაერიცხებათ. ვინც შვებულებაშია, დააჭირეთ მის ბარათზე <b>„შვებულება“</b> — მას ღამის სამუშაო არ დაერიცხება. დამატებითი სამუშაოები ამ შემთხვევაში სავალდებულო არ არის.</span>
+          <span><b>ღამის სამუშაო მთელ ბრიგადაზე.</b> გამოცხადებულ წევრებს ღამის სამუშაო დაერიცხებათ. ვინც შვებულებაშია, მის ბარათზე „შენიშვნის“ სიიდან აირჩიეთ <b>„შვებულება“</b> — მას ღამის სამუშაო არ დაერიცხება. დამატებითი სამუშაოები ამ შემთხვევაში სავალდებულო არ არის.</span>
         </div>
         <div id="membersContainer" class="members-list"></div>
 
@@ -1820,7 +1816,6 @@
             არ გამოცხ.
           </label>
           <input class="member-note" list="memberNotesList" placeholder="შენიშვნა" aria-label="შენიშვნა: ${safeAttr(m.name)}" value="${safeAttr(m.note || '')}" oninput="updateMemberField(${idx}, 'note', this.value)">
-          ${isNightMode() ? `<button type="button" class="vac-btn ${isOnVacation(m) ? 'on' : ''}" onclick="toggleVacation(${idx})" aria-pressed="${isOnVacation(m)}" title="შვებულება — ღამის სამუშაო არ დაერიცხება">შვებულება</button>` : ''}
           <button type="button" class="btn-remove-member" title="სიიდან ამოღება" aria-label="სიიდან ამოღება: ${safeAttr(m.name)}" onclick="removeMember(${idx})">✖</button>
         `;
         container.appendChild(div);
@@ -1844,6 +1839,12 @@
       const m = currentMembers[idx];
       if (!m) return;
       m[field] = value;
+      // შენიშვნა (მაგ. სიიდან „შვებულება“) ნიშნავს, რომ წევრი არ გამოცხადდა — ჩეკბოქსიც მოინიშნება
+      if (field === 'note' && String(value).trim() && !m.absent) {
+        m.absent = true;
+        const cb = $('membersContainer').children[idx]?.querySelector('input[type="checkbox"]');
+        if (cb) cb.checked = true;
+      }
       // Update the card styling without re-rendering (so the note input keeps focus)
       const card = $('membersContainer').children[idx];
       if (card) card.classList.toggle('is-absent', isMemberAbsent(m));
@@ -1854,7 +1855,6 @@
     // function declarations (hoisted) — renderMemberList may run before this part of the script
     function nightLabel() { return 'ღამის სამუშაო'; }
     function isNightMode() { return $('overallComment').value.trim() === nightLabel(); }
-    function isOnVacation(m) { return !!m.absent && String(m.note || '').trim() === 'შვებულება'; }
     function refreshNightUi() {
       const on = isNightMode();
       $('nightBanner').hidden = !on;
@@ -1873,13 +1873,6 @@
       $('overallComment').dataset.auto = '';
       $('commentHint').hidden = true;
       refreshNightUi();
-      renderMemberList();
-    }
-    function toggleVacation(idx) {
-      const m = currentMembers[idx];
-      if (!m) return;
-      if (isOnVacation(m)) { m.absent = false; m.note = ''; }
-      else { m.absent = true; m.note = 'შვებულება'; }
       renderMemberList();
     }
     $('overallComment').addEventListener('input', () => { refreshNightUi(); renderMemberList(); });
