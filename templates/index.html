@@ -521,7 +521,7 @@
       background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow);
     }
     .filter-box.filter-grid {
-      display: grid; grid-template-columns: minmax(220px, 1.6fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(180px, 1.3fr) auto;
+      display: grid; grid-template-columns: minmax(110px, .6fr) minmax(220px, 1.6fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(180px, 1.3fr) auto;
       align-items: end; background: var(--tint); border-color: var(--tint-line);
     }
     .filter-box .f-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; position: relative; }
@@ -646,6 +646,35 @@
     .wk-hours { font-size: 12px; color: var(--ink-3); margin-top: 2px; font-family: var(--font-mono); }
     .wk-none { color: var(--ink-3); font-size: 12.5px; }
 
+    /* v4.10 — night work mode */
+    .night-banner { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; margin: 0 0 12px; border-radius: var(--r-md);
+      background: #EEF0FF; border: 1px solid #C7CCF7; color: #283593; font-size: 13px; line-height: 1.5; }
+    .night-banner[hidden] { display: none; }
+    .night-banner b { font-weight: 800; }
+    .btn-night.on { background: #283593; color: #fff; border-color: #283593; }
+    .vac-btn { height: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--card); color: var(--ink-2);
+      font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .vac-btn:hover { border-color: #1D4ED8; color: #1D4ED8; }
+    .vac-btn.on { background: #E8F0FF; border-color: #93B4F5; color: #1D4ED8; }
+    .night-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: #E8EAF6; color: #283593; font-size: 11px; font-weight: 700; }
+
+    /* v4.10 — records filter: brigade field */
+    #filterBrigade { font-family: var(--font-mono); font-weight: 700; }
+
+    /* v4.10 — day comments per ID */
+    .dc-table tr.dc-day td { background: var(--card-2); font-weight: 700; border-top: 2px solid var(--line); cursor: pointer; }
+    .dc-table tr.dc-day.sel td { background: var(--brand-soft); }
+    .dc-table tr.dc-day .dc-sum { font-weight: 600; color: var(--ink-3); font-size: 12.5px; text-align: left; }
+    .dc-table tr.dc-rec td.idc { text-align: left; }
+    .dc-table tr.dc-rec td.idc b { font-family: var(--font-mono); font-size: 13.5px; }
+    .dc-table tr.dc-rec td.idc small { display: block; color: var(--ink-3); font-size: 12px; max-width: 320px; white-space: normal; }
+    .dc-table tr.dc-rec td.idc .g { font-family: var(--font-mono); color: var(--ink-2); }
+    .dc-table tr.dc-rec.just-updated td { background: #F0FDF4; }
+    .dc-acts { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
+    .dc-hist-list { display: flex; flex-direction: column; gap: 8px; }
+    .dc-hist-item { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card-2); font-size: 13px; }
+    .dc-hist-item small { display: block; color: var(--ink-3); font-size: 11.5px; margin-bottom: 2px; font-family: var(--font-mono); }
+
     /* Day comments */
     .dc-table td.ids { text-align: left; max-width: 280px; }
     .id-chip {
@@ -733,7 +762,7 @@
     @media (max-width: 1100px) {
       .kpis { grid-template-columns: 1fr 1fr; }
       .filter-box.filter-grid { grid-template-columns: 1fr 1fr 1fr; }
-      .filter-box.filter-grid .f-search { grid-column: 1 / -1; }
+      .filter-box.filter-grid .f-search { grid-column: span 2; }
       .cell-type { min-width: 180px; }
       .cell-comment { min-width: 120px; }
       .cell-time { width: 140px; }
@@ -952,11 +981,16 @@
           <div class="ph-text"><span class="eyebrow">შემადგენლობა</span><h2 id="h-members">ბრიგადის წევრები</h2></div>
           <span class="count-tag" id="memberCount">0 წევრი</span>
           <div class="members-toolbar" id="membersToolbar" style="display:none;">
+            <button type="button" class="btn btn-ghost btn-sm btn-night" id="nightBtn" onclick="toggleNightMode()" title="ღამის სამუშაო მთელ ბრიგადაზე — შვებულებაში მყოფს ცალკე მიუთითებთ">🌙 ღამის სამუშაო</button>
             <button type="button" class="btn btn-ghost btn-sm" onclick="setAllAbsent(false)"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>ყველა გამოცხადდა</button>
             <button type="button" class="btn btn-ghost btn-sm" onclick="reloadBrigadeMembers()"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>სიის თავიდან ჩატვირთვა</button>
           </div>
         </div>
 
+        <div class="night-banner" id="nightBanner" role="status" hidden>
+          <span aria-hidden="true">🌙</span>
+          <span><b>ღამის სამუშაო მთელ ბრიგადაზე.</b> გამოცხადებულ წევრებს ღამის სამუშაო დაერიცხებათ. ვინც შვებულებაშია, დააჭირეთ მის ბარათზე <b>„შვებულება“</b> — მას ღამის სამუშაო არ დაერიცხება. დამატებითი სამუშაოები ამ შემთხვევაში სავალდებულო არ არის.</span>
+        </div>
         <div id="membersContainer" class="members-list"></div>
 
         <div class="add-extra-row">
@@ -1025,7 +1059,10 @@
         <h2 class="hero-title" id="h-records">შენახული ჩანაწერები <span class="count-tag" id="filteredCounter" style="display:none;"></span></h2>
         <p class="hero-meta"><span class="period-pill" id="recPeriod">მთელი პერიოდი</span><span id="recScope">ყველა ლოკაცია — თარიღის მიხედვით, უახლესი ზემოთ</span></p>
       </div>
-      <button type="button" class="btn btn-primary btn-hero" id="generateBtn" onclick="generateExcel()"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Excel</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <a class="btn btn-ghost" href="/api/feed/baza-download?from=2025-01-01" download="baza.csv" title="ბაზა Overtime-ის Excel-ისთვის — შეინახეთ ქსელის საქაღალდეში baza.csv სახელით"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>ბაზა (Overtime)</a>
+        <button type="button" class="btn btn-primary btn-hero" id="generateBtn" onclick="generateExcel()"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Excel</button>
+      </div>
     </div>
 
     <div class="kpis" aria-label="შეჯამება">
@@ -1055,11 +1092,16 @@
 
     <div id="recTab-list" role="tabpanel">
     <div class="filter-box filter-grid">
+      <div class="f-group">
+        <label for="filterBrigade">ბრიგადა</label>
+        <input type="search" id="filterBrigade" class="filter-input" list="filterBrigadeList" inputmode="numeric" placeholder="№" oninput="renderRecordsTable()" autocomplete="off" />
+        <datalist id="filterBrigadeList"></datalist>
+      </div>
       <div class="f-group f-search">
         <label for="filterSearchId">ძებნა</label>
         <div class="input-icon">
           <svg class="i f-icon" aria-hidden="true"><use href="#i-search"/></svg>
-          <input type="search" id="filterSearchId" class="filter-input" placeholder="ID, მისამართი ან ბრიგადა" oninput="renderRecordsTable()" />
+          <input type="search" id="filterSearchId" class="filter-input" placeholder="სახელი, გვარი, ID, თარიღი, მისამართი…" oninput="renderRecordsTable()" title="სიტყვები ნებისმიერი თანმიმდევრობით: წევრის სახელი/პირადი #, ID, განწესი, თარიღი (15.10.2026), მისამართი, ობიექტი, ავტომობილი, ინჟინერი, სამუშაო, კომენტარი" />
         </div>
       </div>
       <div class="f-group">
@@ -1216,24 +1258,24 @@
         </span>
       </div>
 
-      <p id="dcEmpty" class="abs-empty" hidden>ფილტრს არცერთი დღე არ შეესაბამება.</p>
+      <p id="dcEmpty" class="abs-empty" hidden>ფილტრს არცერთი ჩანაწერი არ შეესაბამება.</p>
       <div class="table-responsive" id="dcTableWrap">
         <table class="records-table dc-table">
           <thead>
             <tr>
               <th class="chk"><input type="checkbox" id="dcCheckAll" title="ყველას მონიშვნა" onchange="dcSelect(this.checked ? 'all' : 'none')"></th>
-              <th scope="col" class="num">თარიღი</th><th scope="col">რეგიონი</th><th scope="col" class="num">ბრიგადა</th><th scope="col" class="left">ჩანაწერები (ID)</th><th scope="col" class="num">წევრები</th><th scope="col" class="left">კომენტარი</th><th scope="col"><span class="sr-only">შენახვა</span></th>
+              <th scope="col" class="num">თარიღი</th><th scope="col">რეგიონი</th><th scope="col" class="num">ბრიგადა</th><th scope="col" class="left">ID · მისამართი</th><th scope="col" class="num">წევრები</th><th scope="col" class="left">კომენტარი (ამ ID-ზე)</th><th scope="col"><span class="sr-only">მოქმედება</span></th>
             </tr>
           </thead>
           <tbody id="dcTbody"></tbody>
         </table>
       </div>
-      <p class="abs-note">კომენტარი ეკუთვნის ერთი რეგიონის ერთი ბრიგადის ერთ დღეს. ის ინახება ამ დღის ყველა ჩანაწერში და Excel-ის „კომენტარი“ სვეტში ჩანს მხოლოდ ამ ჩანაწერების ნამუშევარ სტრიქონებზე. ცარიელი ველი კომენტარს წაშლის.</p>
+      <p class="abs-note">თითო ID-ს საკუთარი კომენტარი აქვს (ID + ბრიგადა + თარიღი) — ერთის შეცვლა სხვა ID-ს არ ეხება. 👁 — განაცხადის დეტალები, 🕘 — კომენტარის ისტორია. მთელ დღეზე ერთდროულად მინიჭება: მონიშნეთ დღეები (ზოლი თარიღით) და გამოიყენეთ ზემოთ „კომენტარი მონიშნულებზე“. Excel-ის „კომენტარი“ სვეტი ამ კომენტარს აჩვენებს. ცარიელი ველი კომენტარს წაშლის.</p>
     </div>
     </section>
 
     <footer>
-      <span>Brigade-Ops v4.9.0</span><span>Engineered by <strong>Zaza Lomidze</strong></span>
+      <span>Brigade-Ops v4.10.0</span><span>Engineered by <strong>Zaza Lomidze</strong></span>
     </footer>
   </main>
 
@@ -1289,7 +1331,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '4.9.0';
+    const APP_VERSION = '4.10.0';
     let workCounter = 0;
     let savedRecords = [];
     let allMembersCache = [];
@@ -1702,6 +1744,7 @@
         if (auto && !existing) { input.value = ''; input.dataset.auto = ''; }
         hint.hidden = !(auto && existing);
       }
+      renderMemberList();       // ღამის რეჟიმი შეიძლება შეიცვალა (დღის კომენტარის ავტომატური შევსება)
     }
     $('overallComment').addEventListener('input', () => { $('overallComment').dataset.auto = ''; $('commentHint').hidden = true; });
     $('dateInput').addEventListener('change', syncDayCommentIntoForm);
@@ -1751,6 +1794,7 @@
     const isMemberAbsent = (m) => !!(m.absent || (m.note || '').trim());
 
     function renderMemberList() {
+      refreshNightUi();
       const container = $('membersContainer');
       container.innerHTML = '';
       $('membersToolbar').style.display = currentMembers.length ? 'flex' : 'none';
@@ -1776,6 +1820,7 @@
             არ გამოცხ.
           </label>
           <input class="member-note" list="memberNotesList" placeholder="შენიშვნა" aria-label="შენიშვნა: ${safeAttr(m.name)}" value="${safeAttr(m.note || '')}" oninput="updateMemberField(${idx}, 'note', this.value)">
+          ${isNightMode() ? `<button type="button" class="vac-btn ${isOnVacation(m) ? 'on' : ''}" onclick="toggleVacation(${idx})" aria-pressed="${isOnVacation(m)}" title="შვებულება — ღამის სამუშაო არ დაერიცხება">შვებულება</button>` : ''}
           <button type="button" class="btn-remove-member" title="სიიდან ამოღება" aria-label="სიიდან ამოღება: ${safeAttr(m.name)}" onclick="removeMember(${idx})">✖</button>
         `;
         container.appendChild(div);
@@ -1804,6 +1849,41 @@
       if (card) card.classList.toggle('is-absent', isMemberAbsent(m));
       updateMemberCount();
     }
+
+    /* ---------- Night work for the whole brigade (record comment „ღამის სამუშაო“) ---------- */
+    // function declarations (hoisted) — renderMemberList may run before this part of the script
+    function nightLabel() { return 'ღამის სამუშაო'; }
+    function isNightMode() { return $('overallComment').value.trim() === nightLabel(); }
+    function isOnVacation(m) { return !!m.absent && String(m.note || '').trim() === 'შვებულება'; }
+    function refreshNightUi() {
+      const on = isNightMode();
+      $('nightBanner').hidden = !on;
+      $('nightBtn').classList.toggle('on', on);
+      $('nightBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    function toggleNightMode() {
+      if (isNightMode()) {
+        $('overallComment').value = '';
+      } else {
+        if ($('overallComment').value.trim() && !confirm(`ზოგადი კომენტარი „${$('overallComment').value.trim()}“ შეიცვლება „${nightLabel()}“-ით. გავაგრძელო?`)) return;
+        $('overallComment').value = nightLabel();
+        // ძველი ხერხი (თითო წევრზე შენიშვნა „ღამის სამუშაო“) → წევრი გამოცხადებულად ითვლება
+        currentMembers.forEach(m => { if (String(m.note || '').trim() === nightLabel()) { m.note = ''; m.absent = false; } });
+      }
+      $('overallComment').dataset.auto = '';
+      $('commentHint').hidden = true;
+      refreshNightUi();
+      renderMemberList();
+    }
+    function toggleVacation(idx) {
+      const m = currentMembers[idx];
+      if (!m) return;
+      if (isOnVacation(m)) { m.absent = false; m.note = ''; }
+      else { m.absent = true; m.note = 'შვებულება'; }
+      renderMemberList();
+    }
+    $('overallComment').addEventListener('input', () => { refreshNightUi(); renderMemberList(); });
+    $('overallComment').addEventListener('change', () => { refreshNightUi(); renderMemberList(); });
 
     function setAllAbsent(value) {
       currentMembers.forEach(m => { m.absent = value; if (!value) m.note = ''; });
@@ -2035,7 +2115,10 @@
       if (orphanRow) { showStatus('ზოგიერთ სამუშაოს ტიპი არ აქვს მითითებული (მონიშნულია წითლად).', 'error'); return; }
       if (invalidTime) { showStatus('სამუშაოს დრო არასწორია: შეავსეთ საათიც და წუთიც.', 'error'); return; }
       if (negativeQty) { showStatus('რაოდენობა არ შეიძლება იყოს უარყოფითი.', 'error'); return; }
-      if (!works.length) { showStatus('დაამატეთ მინიმუმ ერთი სამუშაო.', 'error'); focusLastWork(); return; }
+      if (!works.length && !isNightMode()) { showStatus('დაამატეთ მინიმუმ ერთი სამუშაო (ან მონიშნეთ „ღამის სამუშაო“).', 'error'); focusLastWork(); return; }
+      if (!works.length && currentMembers.length && !currentMembers.some(m => !isMemberAbsent(m))) {
+        showStatus('ღამის სამუშაოზე არცერთი წევრი არ არის გამოცხადებული.', 'error'); return;
+      }
 
       if (!currentMembers.length && !confirm('ჩანაწერს წევრები არ აქვს. მაინც შევინახო?')) return;
 
@@ -2732,44 +2815,65 @@
       renderDayComments();
     }
 
+    const dcRecKey = (r) => String(r.db_id || r.id);
+    const dcComment = (r) => String(r.overall_comment || '').trim();
+
     function renderDayComments() {
       const city = $('dcCity').value, brigade = $('dcBrigade').value, show = $('dcShow').value;
       let from = $('dcFrom').value, to = $('dcTo').value;
       if (from && to && from > to) [from, to] = [to, from];
-      dcVisible = [...dayGroups().values()].filter(g =>
-        (!city || g.city === city) && (!brigade || g.brigade === brigade) &&
-        (!from || g.date >= from) && (!to || g.date <= to) &&
-        (!show || (show === 'empty' ? (!g.mixed && !g.comment) : show === 'filled' ? (!g.mixed && !!g.comment) : g.mixed))
-      ).sort((a, b) => b.date.localeCompare(a.date) || a.city.localeCompare(b.city, 'ka') || (Number(a.brigade) - Number(b.brigade)));
+      // „ჩვენება“ ფილტრი თითო ID-ზე მოქმედებს; „განსხვავებული“ — დღეები, სადაც ID-ების კომენტარები განსხვავდება
+      const recOk = (r, g) => !show || (show === 'empty' ? !dcComment(r) : show === 'filled' ? !!dcComment(r) : g.mixed);
+      dcVisible = [...dayGroups().values()]
+        .filter(g => (!city || g.city === city) && (!brigade || g.brigade === brigade) && (!from || g.date >= from) && (!to || g.date <= to))
+        .map(g => Object.assign(g, { vrecs: g.recs.filter(r => recOk(r, g)).sort((x, y) => String(x.id).localeCompare(String(y.id), 'ka', { numeric: true })) }))
+        .filter(g => g.vrecs.length)
+        .sort((a, b) => b.date.localeCompare(a.date) || a.city.localeCompare(b.city, 'ka') || (Number(a.brigade) - Number(b.brigade)));
       const keys = new Set(dcVisible.map(g => g.key));
       dcSelected = new Set([...dcSelected].filter(k => keys.has(k)));
 
       $('dcEmpty').hidden = dcVisible.length > 0;
       $('dcTableWrap').hidden = !dcVisible.length;
       $('dcTbody').innerHTML = dcVisible.map(g => `
-        <tr data-key="${safeAttr(g.key)}" class="${dcSelected.has(g.key) ? 'sel' : ''} ${dcJustUpdated.has(g.key) ? 'just-updated' : ''}">
-          <td class="chk"><input type="checkbox" class="dc-chk" ${dcSelected.has(g.key) ? 'checked' : ''} aria-label="მონიშვნა"></td>
-          <td style="white-space:nowrap; font-weight:700;">${safeAttr(formatDate(g.date))}</td>
+        <tr class="dc-day ${dcSelected.has(g.key) ? 'sel' : ''}" data-key="${safeAttr(g.key)}">
+          <td class="chk"><input type="checkbox" class="dc-chk" ${dcSelected.has(g.key) ? 'checked' : ''} aria-label="დღის მონიშვნა"></td>
+          <td style="white-space:nowrap;">${safeAttr(formatDate(g.date))}</td>
           <td>${safeAttr(g.city || '—')}</td>
-          <td style="font-weight:700;">${safeAttr(g.brigade)}</td>
-          <td class="ids">${g.recs.map(r => `<span class="id-chip">${safeAttr(r.id)}</span>`).join('')}</td>
-          <td>${g.people}</td>
-          <td class="cm">
-            <input class="dc-input" list="overallCommentsList" value="${safeAttr(g.comment)}" data-orig="${safeAttr(g.comment)}"
-                   placeholder="${g.mixed ? 'სხვადასხვა — ჩაწერეთ ერთიანი' : 'კომენტარი არ არის'}">
-            ${g.mixed ? `<span class="dc-mixed">ჩანაწერებში განსხვავებულია: ${g.comments.map(c => `„${safeAttr(c || '—')}“`).join(', ')}</span>` : ''}
-          </td>
-          <td><button type="button" class="btn btn-outline btn-sm dc-save" disabled>შენახვა</button></td>
-        </tr>`).join('');
+          <td>${safeAttr(g.brigade)}</td>
+          <td class="dc-sum" colspan="4">${g.recs.length} ID · ${g.people} წევრი${g.mixed ? ' · <span class="dc-mixed" style="display:inline">კომენტარები განსხვავდება</span>' : ''}${g.vrecs.length < g.recs.length ? ` · ნაჩვენებია ${g.vrecs.length}` : ''}</td>
+        </tr>` + g.vrecs.map(r => {
+          const k = dcRecKey(r), c = dcComment(r);
+          const mem = Array.isArray(r.members) ? r.members : [];
+          const present = mem.filter(m => !isMemberAbsent(m)).length;
+          const works = (r.works || []).length;
+          return `
+        <tr class="dc-rec ${dcJustUpdated.has(k) ? 'just-updated' : ''}" data-rec="${safeAttr(k)}">
+          <td></td><td></td><td></td><td></td>
+          <td class="idc"><b>${safeAttr(r.id)}</b>${r.ganwesi ? ` <span class="g">· ${safeAttr(r.ganwesi)}</span>` : ''}
+            <small>${safeAttr(r.address || '')}${r.object_name ? ' — ' + safeAttr(r.object_name) : ''}</small>
+            <small>${works ? `${works} სამუშაო` : (c === 'ღამის სამუშაო' ? '<span class="night-tag">ღამის სამუშაო</span>' : 'სამუშაო არ არის')}</small></td>
+          <td>${present}/${mem.length}</td>
+          <td class="cm"><input class="dc-input" list="overallCommentsList" value="${safeAttr(c)}" data-orig="${safeAttr(c)}" placeholder="კომენტარი არ არის" aria-label="კომენტარი: ID ${safeAttr(r.id)}"></td>
+          <td><div class="dc-acts">
+            <button type="button" class="icon-btn dc-view" title="დეტალური ნახვა" aria-label="დეტალები: ${safeAttr(r.id)}"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button>
+            <button type="button" class="icon-btn dc-hist" title="კომენტარის ისტორია" aria-label="ისტორია: ${safeAttr(r.id)}">🕘</button>
+            <button type="button" class="btn btn-outline btn-sm dc-save" disabled>შენახვა</button>
+          </div></td>
+        </tr>`; }).join('')).join('');
       dcJustUpdated.clear();
       updateDcBar();
     }
 
     $('dcTbody').addEventListener('click', (e) => {
+      const rec = e.target.closest('tr[data-rec]');
+      if (rec) {
+        if (e.target.closest('.dc-save')) return saveIdComment(rec);
+        if (e.target.closest('.dc-view')) return openRecordView(rec.dataset.rec);
+        if (e.target.closest('.dc-hist')) return showCommentHistory(rec.dataset.rec);
+        return;
+      }
       const tr = e.target.closest('tr[data-key]');
       if (!tr) return;
-      if (e.target.closest('.dc-save')) return saveDcRow(tr);
-      if (e.target.closest('.dc-input')) return;
       const k = tr.dataset.key;
       if (dcSelected.has(k)) dcSelected.delete(k); else dcSelected.add(k);
       tr.classList.toggle('sel', dcSelected.has(k));
@@ -2779,14 +2883,54 @@
     $('dcTbody').addEventListener('input', (e) => {
       const inp = e.target.closest('.dc-input');
       if (!inp) return;
-      const dirty = inp.value.trim() !== inp.dataset.orig || inp.closest('tr').querySelector('.dc-mixed');
-      inp.classList.toggle('dirty', !!dirty);
+      const dirty = inp.value.trim() !== inp.dataset.orig;
+      inp.classList.toggle('dirty', dirty);
       inp.closest('tr').querySelector('.dc-save').disabled = !dirty;
     });
     $('dcTbody').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && e.target.closest('.dc-input')) { e.preventDefault(); saveDcRow(e.target.closest('tr')); }
+      if (e.key === 'Enter' && e.target.closest('.dc-input')) { e.preventDefault(); saveIdComment(e.target.closest('tr')); }
     });
     $('dcBulkComment').addEventListener('input', updateDcBar);
+
+    // ერთი ID-ის კომენტარი — მხოლოდ ამ ჩანაწერში; „expected“ იცავს სხვისი პარალელური ცვლილებისგან
+    async function saveIdComment(tr) {
+      const k = tr.dataset.rec, inp = tr.querySelector('.dc-input'), btn = tr.querySelector('.dc-save');
+      const rec = savedRecords.find(r => dcRecKey(r) === k);
+      if (!rec) return;
+      if (editingRecordId && String(editingRecordId) === k) {
+        showStatus('ეს ჩანაწერი ახლა ფორმაში რედაქტირდება — ჯერ შეინახეთ ან გააუქმეთ რედაქტირება.', 'error'); return;
+      }
+      const comment = inp.value.trim(), old = inp.dataset.orig;
+      if (comment === old) return;
+      if (!comment && old && !confirm(`წაიშალოს კომენტარი „${old}“ — ID ${rec.id}?`)) return;
+      btn.disabled = true; btn.textContent = '…';
+      try {
+        await jsonFetch('/api/records/comment', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ db_id: rec.db_id || rec.id, comment, expected: old })
+        });
+        dcJustUpdated.add(k);
+        showStatus(comment ? `ID ${rec.id}: კომენტარი „${comment}“ შეინახა` : `ID ${rec.id}: კომენტარი წაიშალა`, 'success');
+      } catch (err) {
+        showStatus(`${err.message || err}`, 'error');
+      }
+      await fetchServerRecords();
+    }
+
+    async function showCommentHistory(k) {
+      const rec = savedRecords.find(r => dcRecKey(r) === k);
+      if (!rec) return;
+      $('rvTitle').textContent = `კომენტარის ისტორია — ID ${rec.id}`;
+      $('rvSub').textContent = `${formatDate(rec.date)} · ბრიგადა ${rec.brigade || '—'} · ${rec.city || ''} · ახლა: ${dcComment(rec) || '—'}`;
+      $('rvBody').innerHTML = '<p class="muted">იტვირთება…</p>';
+      $('recordView').hidden = false;
+      try {
+        const res = await jsonFetch(`/api/records/comment-history?db_id=${encodeURIComponent(rec.db_id || rec.id)}`);
+        $('rvBody').innerHTML = res.rows.length ? `<div class="dc-hist-list">${res.rows.map(h => `
+          <div class="dc-hist-item"><small>${safeAttr(new Date(h.ts).toLocaleString('ka-GE'))} · ${safeAttr(h.username || '—')} · ${h.action === 'day_comment' ? 'დღეზე ერთიანად' : 'ამ ID-ზე'}</small>${safeAttr(h.details)}</div>`).join('')}</div>`
+          : '<p class="muted">ამ ID-ის კომენტარი ჯერ არ შეცვლილა (ან შეიცვალა ჩანაწერის ფორმიდან).</p>';
+      } catch (err) { $('rvBody').innerHTML = `<p style="color:var(--bad)">${safeAttr(err.message || err)}</p>`; }
+    }
 
     function dcSelect(mode) {
       dcSelected = mode === 'all' ? new Set(dcVisible.map(g => g.key)) : new Set();
@@ -2824,21 +2968,10 @@
       let text = comment ? `კომენტარი „${comment}“ მიენიჭა: ${res.days} დღე, ${res.updated} ჩანაწერი` : `კომენტარი წაიშალა: ${res.updated} ჩანაწერი`;
       if (res.unchanged) text += ` · ${res.unchanged} უკვე ასე იყო`;
       if (res.days_missing) text += ` · ${res.days_missing} დღე ვეღარ მოიძებნა`;
-      showStatus(text, res.days_missing ? 'warning' : 'success');
+      if (res.skipped_no_works && res.skipped_no_works.length) text += ` · გამოტოვდა ${res.skipped_no_works.length} ღამის ჩანაწერი სამუშაოს გარეშე (ID ${res.skipped_no_works.join(', ')})`;
+      showStatus(text, (res.days_missing || (res.skipped_no_works || []).length) ? 'warning' : 'success');
       await fetchServerRecords();
       return true;
-    }
-
-    async function saveDcRow(tr) {
-      const g = dcVisible.find(x => x.key === tr.dataset.key);
-      if (!g) return;
-      const btn = tr.querySelector('.dc-save');
-      const comment = tr.querySelector('.dc-input').value.trim();
-      if (!comment && g.comment && !confirm(`წაიშალოს კომენტარი „${g.comment}“ — ბრ. ${g.brigade}, ${g.city}, ${formatDate(g.date)}?`)) return;
-      btn.disabled = true;
-      btn.textContent = '…';
-      try { await sendDayComment([g], comment); }
-      catch (err) { showStatus(`${err.message || err}`, 'error'); btn.disabled = false; btn.textContent = 'შენახვა'; }
     }
 
     async function applyDcBulk() {
@@ -2860,8 +2993,23 @@
     }
 
     /* ---------- Records table ---------- */
+    // საერთო ძიების „ტექსტი“ ერთი ჩანაწერისთვის (ყველა ძირითადი ველი + წევრები + სამუშაოები)
+    function recordHaystack(rec) {
+      const parts = [rec.id, rec.ganwesi, rec.date, formatDate(rec.date), rec.address, rec.object_name, rec.city, rec.car, rec.engineer,
+        rec.overall_comment, rec.note, `ბრ. ${rec.brigade}`];
+      (rec.members || []).forEach(m => parts.push(m.name, m.personal_id, m.position, m.note));
+      (rec.works || []).forEach(w => parts.push(w.work_type, w.comment));
+      return parts.filter(Boolean).join(' ').toLocaleLowerCase('ka-GE').replace(/\s+/g, ' ');
+    }
+    function fillBrigadeFilterList() {
+      const list = [...new Set(savedRecords.map(r => String(r.brigade || '').trim()).filter(Boolean))]
+        .sort((a, b) => (Number(a) - Number(b)) || a.localeCompare(b));
+      $('filterBrigadeList').innerHTML = list.map(b => `<option value="${safeAttr(b)}"></option>`).join('');
+    }
+
     function getFilteredRecords() {
-      const q = $('filterSearchId').value.trim().toLocaleLowerCase('ka-GE');
+      const q = $('filterSearchId').value.trim().toLocaleLowerCase('ka-GE').replace(/\s+/g, ' ');
+      const brig = $('filterBrigade').value.trim();
       let start = $('filterStartDate').value;
       let end = $('filterEndDate').value;
       if (start && end && start > end) [start, end] = [end, start];
@@ -2876,10 +3024,10 @@
             if (city === TBILISI) return false;
             if (regionCity && city !== regionCity) return false;
           }
+          if (brig && String(rec.brigade || '').trim() !== brig) return false;   // ბრიგადა — ზუსტი ნომერი
           if (q) {
-            const hay = [rec.id, rec.address, rec.brigade, rec.city, rec.object_name, rec.ganwesi, rec.car]
-              .filter(Boolean).join(' ').toLocaleLowerCase('ka-GE');
-            if (!hay.includes(q)) return false;
+            const hay = recordHaystack(rec);
+            if (!q.split(' ').every(t => hay.includes(t))) return false;      // ყველა სიტყვა, ნებისმიერი თანმიმდევრობით
           }
           if (start && (rec.date || '') < start) return false;
           if (end && (rec.date || '') > end) return false;
@@ -2903,7 +3051,8 @@
       tbody.innerHTML = '';
 
       const filtered = getFilteredRecords();
-      const isFiltering = $('filterSearchId').value.trim() || $('filterStartDate').value || $('filterEndDate').value || $('filterArea').value;
+      fillBrigadeFilterList();
+      const isFiltering = $('filterBrigade').value.trim() || $('filterSearchId').value.trim() || $('filterStartDate').value || $('filterEndDate').value || $('filterArea').value;
 
       counter.style.display = isFiltering && savedRecords.length ? 'inline-flex' : 'none';
       counter.textContent = `${filtered.length} / ${savedRecords.length}`;
@@ -2937,7 +3086,7 @@
           <td class="addr">${safeAttr(rec.address)}${rec.object_name ? `<small>${safeAttr(rec.object_name)}</small>` : ''}</td>
           <td class="left car">${rec.car ? `<span class="plate"><i>GE</i>${safeAttr(rec.car)}</span>` : '<span class="muted">—</span>'}${rec.engineer ? `<small>${safeAttr(rec.engineer)}</small>` : ''}</td>
           <td class="left"><span class="badge-att status ${partial ? 'partial' : 'full'}">${partial ? 'გაცდენით' : 'სრული'} · ${activeCount}/${members.length}</span></td>
-          <td class="mono">${(rec.works || []).length}</td>
+          <td class="mono">${(rec.works || []).length || (String(rec.overall_comment || '').trim() === 'ღამის სამუშაო' ? '<span class="night-tag" title="ღამის სამუშაო">ღამე</span>' : 0)}</td>
           <td>
             <div class="row-actions">
               <button type="button" class="icon-btn" title="დეტალების ნახვა" aria-label="ნახვა: ${idAttr}" data-action="view" data-id="${idAttr}"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button>
@@ -2972,6 +3121,7 @@
 
     function resetFilter() {
       $('filterSearchId').value = '';
+      $('filterBrigade').value = '';
       $('filterStartDate').value = '';
       $('filterEndDate').value = '';
       $('filterArea').value = '';
