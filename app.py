@@ -53,7 +53,7 @@ app.config.update(
 MIN_PASSWORD_LEN = 10
 
 CONFIG_VERSION = 4
-APP_VERSION = "4.9.0"   # index.html ადარებს — თუ განსხვავდება, app.py ატვირთული არ არის
+APP_VERSION = "4.10.0"   # index.html ადარებს — თუ განსხვავდება, app.py ატვირთული არ არის
 TBILISI = "თბილისი"
 LEADER_POSITIONS = {"ბრიგადირი", "სარემონტო ბრიგადის უფროსი"}
 DEFAULT_POSITIONS = ["მუშა", "ბრიგადირი", "სარემონტო ბრიგადის უფროსი"]
@@ -1003,6 +1003,11 @@ def _clean_qty(v):
     return int(n) if n == int(n) else n
 
 
+def is_night_record(rec):
+    """ჩანაწერი „ღამის სამუშაოა“, თუ მისი ზოგადი კომენტარია „ღამის სამუშაო“ (Excel-ის ლოგიკაც ამას კითხულობს)."""
+    return isinstance(rec, dict) and _map_comment(rec.get("overall_comment")) == NIGHT_LABEL
+
+
 def _map_comment(v):
     v = str(v or "").strip()
     return COMMENT_MAP.get(v, v)
@@ -1598,8 +1603,11 @@ def api_save_record():
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not str(data.get("id", "")).strip():
         return jsonify({"error": "არასწორი მონაცემები"}), 400
-    if not data.get("works"):
-        return jsonify({"error": "დაამატეთ მინიმუმ ერთი სამუშაო"}), 400
+    # ღამის სამუშაოს (ჩანაწერის კომენტარი „ღამის სამუშაო“) დამატებითი სამუშაოები არ სჭირდება:
+    # Excel-ში გამოცხადებულ წევრებს ცალკე „ღამის სამუშაოს“ სტრიქონი ისედაც ემატება
+    night_only = is_night_record(data)
+    if not data.get("works") and not night_only:
+        return jsonify({"error": "დაამატეთ მინიმუმ ერთი სამუშაო (ან მიუთითეთ კომენტარი „ღამის სამუშაო“)"}), 400
     shape_err = validate_record_shape(data)
     if shape_err:
         return jsonify({"error": shape_err}), 400
@@ -1607,8 +1615,6 @@ def api_save_record():
     for field in ("brigade", "city", "date", "address"):
         if not str(data.get(field, "")).strip():
             return jsonify({"error": f"აკლია სავალდებულო ველი: {field}"}), 400
-    if not data.get("works"):
-        return jsonify({"error": "დაამატეთ მინიმუმ ერთი სამუშაო"}), 400
 
     rec_id = str(data["id"]).strip()
     db_id = str(data.get("db_id") or f"{rec_id}_{int(datetime.now().timestamp() * 1000)}")
@@ -1841,7 +1847,7 @@ def api_day_comment():
             return jsonify({"error": "ბრიგადა არ არის მითითებული"}), 400
         keys.add((city, brigade, day))
 
-    changes, unchanged, days_found = [], 0, set()
+    changes, unchanged, days_found, skipped_no_works = [], 0, set(), []
     now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
     try:
         with db_cursor(commit=True) as cur:
@@ -1858,6 +1864,9 @@ def api_day_comment():
                     if old == comment:
                         unchanged += 1
                         continue
+                    if not rec.get("works") and _map_comment(comment) != NIGHT_LABEL:
+                        skipped_no_works.append(rec.get("id", ""))   # სამუშაოს გარეშე ღამის ჩანაწერი — ცარიელი დარჩებოდა
+                        continue
                     rec["overall_comment"] = comment
                     rec["updated_by"] = actor_name()
                     rec["updated_at_ts"] = now_iso
@@ -1871,7 +1880,65 @@ def api_day_comment():
                      f"ბრ. {brigade} · {city} · {day}: კომენტარი „{old or '—'}“ → „{comment or '—'}“")
     return jsonify({"success": True, "updated": len(changes), "unchanged": unchanged,
                     "days": len(days_found), "days_missing": len(keys) - len(days_found),
-                    "updated_ids": [c[1] for c in changes]})
+                    "skipped_no_works": skipped_no_works, "updated_ids": [c[1] for c in changes]})
+
+
+# ---------------------------------------------------------------------------
+# ერთი ID-ის (ჩანაწერის) კომენტარი — მხოლოდ ამ ჩანაწერს ეხება; ისტორია = აქტივობის ჟურნალი (მხოლოდ დამატება)
+# ---------------------------------------------------------------------------
+COMMENT_HISTORY_ACTIONS = ("record_comment", "day_comment")
+
+
+@app.route("/api/records/comment", methods=["POST"])
+def api_record_comment():
+    data = request.get_json(silent=True) or {}
+    db_id = str(data.get("db_id") or "").strip()[:100]
+    comment = str(data.get("comment") or "").strip()
+    expected = data.get("expected")          # რა მნიშვნელობა ნახა მომხმარებელმა — სხვისი პარალელური ცვლილების დასაცავად
+    if not db_id:
+        return jsonify({"error": "ჩანაწერი არ არის მითითებული"}), 400
+    if len(comment) > 200:
+        return jsonify({"error": "კომენტარი ძალიან გრძელია (მაქს. 200 სიმბოლო)"}), 400
+    try:
+        with db_cursor(commit=True) as cur:
+            cur.execute("SELECT db_id, data FROM records WHERE db_id = %s FOR UPDATE;", (db_id,))
+            row = cur.fetchone()
+            rec = row["data"] if row and isinstance(row.get("data"), dict) else None
+            if not rec:
+                return jsonify({"error": "ჩანაწერი ვერ მოიძებნა"}), 404
+            old = str(rec.get("overall_comment") or "").strip()
+            if expected is not None and str(expected).strip() != old:
+                return jsonify({"error": f"კომენტარი ამასობაში შეიცვალა („{old or '—'}“). სია განახლდა — სცადეთ თავიდან.",
+                                "conflict": True, "current": old}), 409
+            if old == comment:
+                return jsonify({"success": True, "changed": False, "comment": old})
+            if not rec.get("works") and _map_comment(comment) != NIGHT_LABEL:
+                return jsonify({"error": "ამ ჩანაწერს სამუშაო არ აქვს (ღამის სამუშაოა) — კომენტარის შესაცვლელად ჯერ დაამატეთ სამუშაო ფორმაში."}), 400
+            rec["overall_comment"] = comment
+            rec["updated_by"] = actor_name()
+            rec["updated_at_ts"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            cur.execute("UPDATE records SET data = %s WHERE db_id = %s;", (Json(rec), db_id))
+    except Exception as e:
+        return server_error(e)
+    log_activity("record_comment", rec.get("id", ""), db_id,
+                 f"ბრ. {rec.get('brigade', '')} · {rec.get('city', '')} · {rec.get('date', '')}: კომენტარი „{old or '—'}“ → „{comment or '—'}“")
+    return jsonify({"success": True, "changed": True, "comment": comment, "old": old})
+
+
+@app.route("/api/records/comment-history")
+def api_record_comment_history():
+    db_id = str(request.args.get("db_id") or "").strip()[:100]
+    if not db_id:
+        return jsonify({"error": "ჩანაწერი არ არის მითითებული"}), 400
+    try:
+        with db_cursor() as cur:
+            cur.execute("SELECT ts, username, action, details FROM activity_log WHERE db_id = %s AND action IN %s "
+                        "ORDER BY ts DESC LIMIT 100;", (db_id, COMMENT_HISTORY_ACTIONS))
+            rows = cur.fetchall()
+    except Exception as e:
+        return server_error(e)
+    return jsonify({"rows": [{"ts": r["ts"].isoformat() if hasattr(r["ts"], "isoformat") else str(r["ts"]),
+                              "username": r["username"], "action": r["action"], "details": r["details"]} for r in rows]})
 
 
 MAX_EXPORT_RECORDS = 20000
@@ -1917,7 +1984,7 @@ def generate():
         for field in ("id", "brigade", "city", "date", "address"):
             if not rec.get(field):
                 return jsonify({"error": f"ჩანაწერს ID {rec.get('id', '?')} აკლია ველი: {field}"}), 400
-        if not rec.get("works"):
+        if not rec.get("works") and not is_night_record(rec):     # ღამის სამუშაოს სამუშაოები არ სჭირდება
             return jsonify({"error": f"ჩანაწერს ID {rec.get('id')} არ აქვს სამუშაოები"}), 400
 
     try:
@@ -2313,6 +2380,19 @@ def api_excel_feed():
     (A = გვარი სახელი + განწესი, რაზეც overtime.xlsx-ის VLOOKUP ეძებს). მხოლოდ წაკითხვა."""
     if not _feed_token_ok():
         return jsonify({"error": "წვდომა აკრძალულია"}), 403
+    return _feed_response(download=False)
+
+
+@app.route("/api/feed/baza-download")
+def api_excel_feed_download():
+    """იგივე ფაილი სისტემაში შესული მომხმარებლისთვის (გასაღების გარეშე) — ქსელის საქაღალდეში შესანახად."""
+    if not current_user():
+        return jsonify({"error": "საჭიროა სისტემაში შესვლა", "login_required": True}), 401
+    log_activity("feed_download", details="ბაზა Overtime-ის Excel-ისთვის (CSV)")
+    return _feed_response(download=True)
+
+
+def _feed_response(download):
     try:
         d_from = datetime.strptime(request.args.get("from") or f"{datetime.now().year - 1}-01-01", "%Y-%m-%d").date()
         d_to = datetime.strptime(request.args.get("to") or "2100-01-01", "%Y-%m-%d").date()
@@ -2350,6 +2430,8 @@ def api_excel_feed():
         n += 1
     body = ("\ufeff" + buf.getvalue()).encode("utf-8")
     headers = {"Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "X-Rows": str(n)}
+    if download:
+        headers["Content-Disposition"] = 'attachment; filename="baza.csv"'
     if "gzip" in (request.headers.get("Accept-Encoding") or ""):
         body = gzip.compress(body, 6)        # Vercel-ის 4.5 MB ლიმიტი — შეკუმშვით ~10-ჯერ ნაკლები
         headers["Content-Encoding"] = "gzip"
